@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic Tac Toe</title>
+  <style>
+    /* ==========================================================================
+       Base & Theme Variables
+       Flat, vibrant palette: soft indigo page backdrop, crisp white card
+       and board surface, dark gray grid lines, blue for X, orange-red for O,
+       plus teal/emerald/rose accents. No gradients, no animations beyond hover.
+       ========================================================================== */
+    :root {
+      --bg-backdrop: #e0e7ff;
+      --bg-card-border: #c7d2fe;
+      --bg-page: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-hover: #f1f5f9;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border-light: #cbd5e1;
+      --grid-line: #374151;
+
+      --x-color: #2563eb;
+      --x-tint: #eff6ff;
+      --x-win-bg: #bfdbfe;
+      --x-soft-border: #93c5fd;
+
+      --o-color: #ea580c;
+      --o-tint: #fff7ed;
+      --o-win-bg: #fed7aa;
+      --o-soft-border: #fdba74;
+
+      --teal-accent: #0f766e;
+      --teal-tint: #f0fdfa;
+      --teal-border: #5eead4;
+
+      --emerald-accent: #059669;
+      --emerald-hover: #047857;
+
+      --rose-accent: #dc2626;
+      --rose-tint: #fef2f2;
+      --rose-border: #fca5a5;
+
+      --draw-bg: #f1f5f9;
+      --draw-border: #94a3b8;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-backdrop);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    /* ==========================================================================
+       Main Layout Container
+       ========================================================================== */
+    .game-container {
+      width: 100%;
+      max-width: 420px;
+      background-color: var(--bg-page);
+      border: 2px solid var(--bg-card-border);
+      border-radius: 14px;
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .game-header {
+      width: 100%;
+      text-align: center;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: 1.875rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .title-x {
+      color: var(--x-color);
+    }
+
+    .title-o {
+      color: var(--o-color);
+    }
+
+    .title-bar {
+      width: 84px;
+      height: 4px;
+      margin: 6px auto 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 4px;
+    }
+
+    .title-bar-x {
+      background-color: var(--x-color);
+      border-radius: 2px;
+    }
+
+    .title-bar-mid {
+      background-color: var(--teal-accent);
+      border-radius: 2px;
+    }
+
+    .title-bar-o {
+      background-color: var(--o-color);
+      border-radius: 2px;
+    }
+
+    /* ==========================================================================
+       Mode & Rule Variant Controls (Flat Segmented Toggles)
+       ========================================================================== */
+    .controls-row {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .segmented-group {
+      display: inline-flex;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      overflow: hidden;
+      background-color: var(--bg-page);
+    }
+
+    .segment-btn {
+      appearance: none;
+      border: none;
+      background-color: var(--bg-page);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .segment-btn + .segment-btn {
+      border-left: 1px solid var(--border-light);
+    }
+
+    .segment-btn:hover:not(.active) {
+      background-color: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .segment-btn.active[data-opponent] {
+      background-color: var(--x-color);
+      color: var(--bg-page);
+    }
+
+    .segment-btn.active[data-variant] {
+      background-color: var(--teal-accent);
+      color: var(--bg-page);
+    }
+
+    .segment-btn:focus-visible,
+    .action-btn:focus-visible,
+    .cell:focus-visible {
+      outline: 2px solid var(--x-color);
+      outline-offset: -2px;
+    }
+
+    /* ==========================================================================
+       Scoreboard
+       ========================================================================== */
+    .scoreboard {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .score-card {
+      border: 2px solid var(--border-light);
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+      background-color: var(--bg-page);
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .score-card.x-card {
+      background-color: var(--x-tint);
+      border-color: var(--x-soft-border);
+    }
+
+    .score-card.o-card {
+      background-color: var(--o-tint);
+      border-color: var(--o-soft-border);
+    }
+
+    .score-card.draws-card {
+      background-color: var(--draw-bg);
+      border-color: var(--border-light);
+    }
+
+    .score-card.active-x {
+      border-color: var(--x-color);
+      background-color: var(--x-win-bg);
+    }
+
+    .score-card.active-o {
+      border-color: var(--o-color);
+      background-color: var(--o-win-bg);
+    }
+
+    .score-card.active-draw {
+      border-color: var(--draw-border);
+      background-color: #e2e8f0;
+    }
+
+    .score-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .score-card.x-card .score-label {
+      color: var(--x-color);
+    }
+
+    .score-card.o-card .score-label {
+      color: var(--o-color);
+    }
+
+    .score-value {
+      display: block;
+      font-size: 1.375rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       Status Banner
+       ========================================================================== */
+    .status-bar {
+      width: 100%;
+      min-height: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background-color: var(--bg-subtle);
+      border: 2px solid var(--border-light);
+      text-align: center;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .status-bar.bar-x {
+      background-color: var(--x-tint);
+      border-color: var(--x-soft-border);
+    }
+
+    .status-bar.bar-x-win {
+      background-color: var(--x-win-bg);
+      border-color: var(--x-color);
+    }
+
+    .status-bar.bar-o {
+      background-color: var(--o-tint);
+      border-color: var(--o-soft-border);
+    }
+
+    .status-bar.bar-o-win {
+      background-color: var(--o-win-bg);
+      border-color: var(--o-color);
+    }
+
+    .status-bar.bar-draw {
+      background-color: var(--draw-bg);
+      border-color: var(--draw-border);
+    }
+
+    .status-main {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .status-main.status-x {
+      color: var(--x-color);
+    }
+
+    .status-main.status-o {
+      color: var(--o-color);
+    }
+
+    .status-sub {
+      margin-top: 2px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       3x3 Game Board
+       Scales responsively to fit phone screens while staying centered.
+       Uses crisp internal dark gray grid lines on a white background.
+       ========================================================================== */
+    .board {
+      width: min(76vw, 320px);
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      background-color: var(--bg-page);
+      touch-action: manipulation;
+    }
+
+    .cell {
+      appearance: none;
+      background-color: var(--bg-page);
+      border: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: background-color 0.12s ease;
+    }
+
+    /* Internal dark gray grid lines (no outer border for a clean, classic look) */
+    .cell:not(:nth-child(3n)) {
+      border-right: 3px solid var(--grid-line);
+    }
+
+    .cell:not(:nth-child(n + 7)) {
+      border-bottom: 3px solid var(--grid-line);
+    }
+
+    .board.turn-x .cell.empty:hover:not(:disabled) {
+      background-color: var(--x-tint);
+    }
+
+    .board.turn-o .cell.empty:hover:not(:disabled) {
+      background-color: var(--o-tint);
+    }
+
+    .cell:disabled {
+      cursor: default;
+    }
+
+    /* Mark styling (SVG icons scale crisply at every viewport width) */
+    .mark {
+      width: 54%;
+      height: 54%;
+      display: block;
+      pointer-events: none;
+    }
+
+    .mark-x {
+      stroke: var(--x-color);
+    }
+
+    .mark-o {
+      stroke: var(--o-color);
+    }
+
+    /* Highlight for winning cells */
+    .cell.win-x {
+      background-color: var(--x-win-bg);
+    }
+
+    .cell.win-o {
+      background-color: var(--o-win-bg);
+    }
+
+    /* Subtle draw state */
+    .cell.draw-cell {
+      background-color: var(--draw-bg);
+    }
+
+    /* Three-Piece Mode: indicates the oldest mark that will move next */
+    .cell.expiring .mark {
+      opacity: 0.38;
+    }
+
+    .cell.expiring::after {
+      content: "";
+      position: absolute;
+      inset: 10%;
+      border: 2px dashed var(--border-light);
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    .cell.expiring-x::after {
+      border-color: var(--x-soft-border);
+    }
+
+    .cell.expiring-o::after {
+      border-color: var(--o-soft-border);
+    }
+
+    /* ==========================================================================
+       Action Buttons
+       ========================================================================== */
+    .actions-row {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      appearance: none;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 6px;
+      border: 1px solid var(--border-light);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease,
+        color 0.12s ease;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      background-color: var(--bg-hover);
+      border-color: var(--grid-line);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .action-btn.primary {
+      background-color: var(--emerald-accent);
+      border-color: var(--emerald-accent);
+      color: var(--bg-page);
+    }
+
+    .action-btn.primary:hover:not(:disabled) {
+      background-color: var(--emerald-hover);
+      border-color: var(--emerald-hover);
+    }
+
+    .action-btn.undo-btn {
+      color: var(--x-color);
+      border-color: var(--x-soft-border);
+      background-color: var(--bg-page);
+    }
+
+    .action-btn.undo-btn:hover:not(:disabled) {
+      background-color: var(--x-tint);
+      border-color: var(--x-color);
+    }
+
+    .action-btn.danger-btn {
+      color: var(--rose-accent);
+      border-color: var(--rose-border);
+      background-color: var(--bg-page);
+    }
+
+    .action-btn.danger-btn:hover:not(:disabled) {
+      background-color: var(--rose-tint);
+      border-color: var(--rose-accent);
+    }
+
+    /* ==========================================================================
+       Footer Hint
+       ========================================================================== */
+    .hint-text {
+      margin: 0;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    @media (max-width: 380px) {
+      body {
+        padding: 10px;
+      }
+
+      .game-container {
+        padding: 16px 14px;
+        gap: 12px;
+      }
+
+      .game-title {
+        font-size: 1.5rem;
+      }
+
+      .action-btn {
+        padding: 9px 12px;
+        font-size: 0.8125rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-container">
+    <header class="game-header">
+      <h1 class="game-title">
+        <span class="title-x">Tic</span> Tac <span class="title-o">Toe</span>
+      </h1>
+      <div class="title-bar" aria-hidden="true">
+        <span class="title-bar-x"></span>
+        <span class="title-bar-mid"></span>
+        <span class="title-bar-o"></span>
+      </div>
+    </header>
+
+    <!-- Opponent & Rule Variant Selectors -->
+    <section class="controls-row" aria-label="Game settings">
+      <div class="segmented-group" role="group" aria-label="Opponent mode">
+        <button type="button" class="segment-btn active" data-opponent="pvp">
+          2 Players
+        </button>
+        <button type="button" class="segment-btn" data-opponent="cpu">
+          vs CPU
+        </button>
+      </div>
+
+      <div class="segmented-group" role="group" aria-label="Rule variant">
+        <button type="button" class="segment-btn active" data-variant="classic">
+          Classic
+        </button>
+        <button type="button" class="segment-btn" data-variant="three-piece">
+          3-Piece
+        </button>
+      </div>
+    </section>
+
+    <!-- Scoreboard -->
+    <section class="scoreboard" aria-label="Scoreboard">
+      <div class="score-card x-card active-x" id="card-x">
+        <span class="score-label" id="label-x">Player X</span>
+        <span class="score-value" id="score-x">0</span>
+      </div>
+      <div class="score-card draws-card" id="card-draws">
+        <span class="score-label">Draws</span>
+        <span class="score-value" id="score-draws">0</span>
+      </div>
+      <div class="score-card o-card" id="card-o">
+        <span class="score-label" id="label-o">Player O</span>
+        <span class="score-value" id="score-o">0</span>
+      </div>
+    </section>
+
+    <!-- Status Display -->
+    <div class="status-bar bar-x" id="status-bar" aria-live="polite">
+      <span class="status-main status-x" id="status-main">Player X's turn</span>
+      <span class="status-sub" id="status-sub">Classic rules</span>
+    </div>
+
+    <!-- 3x3 Grid -->
+    <div class="board turn-x" id="board" role="grid" aria-label="Tic Tac Toe board"></div>
+
+    <!-- Round & Score Controls -->
+    <section class="actions-row" aria-label="Game actions">
+      <button type="button" class="action-btn undo-btn" id="btn-undo" disabled>
+        Undo
+      </button>
+      <button type="button" class="action-btn primary" id="btn-new-round">
+        New Round
+      </button>
+      <button type="button" class="action-btn danger-btn" id="btn-reset-score">
+        Reset Score
+      </button>
+    </section>
+
+    <p class="hint-text" id="hint-text">
+      Keys 1-9 to place a mark, U to undo, R for new round.
+    </p>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ----------------------------------------------------------------------
+         Constants & Winning Patterns
+         ---------------------------------------------------------------------- */
+      const WIN_LINES = [
+        [0, 1, 2], // Top row
+        [3, 4, 5], // Middle row
+        [6, 7, 8], // Bottom row
+        [0, 3, 6], // Left column
+        [1, 4, 7], // Middle column
+        [2, 5, 8], // Right column
+        [0, 4, 8], // Main diagonal
+        [2, 4, 6]  // Anti-diagonal
+      ];
+
+      // Static crisp SVG templates for X and O (no gradients, no animations)
+      const SVG_X =
+        '<svg class="mark mark-x" viewBox="0 0 100 100" aria-hidden="true">' +
+        '<line x1="20" y1="20" x2="80" y2="80" stroke-width="12" stroke-linecap="round" />' +
+        '<line x1="80" y1="20" x2="20" y2="80" stroke-width="12" stroke-linecap="round" />' +
+        "</svg>";
+
+      const SVG_O =
+        '<svg class="mark mark-o" viewBox="0 0 100 100" aria-hidden="true">' +
+        '<circle cx="50" cy="50" r="31" fill="none" stroke-width="12" />' +
+        "</svg>";
+
+      /* ----------------------------------------------------------------------
+         Game State
+         ---------------------------------------------------------------------- */
+      const state = {
+        board: Array(9).fill(null),
+        currentPlayer: "X",
+        roundOver: false,
+        winner: null,
+        winningLine: [],
+        isDraw: false,
+        scores: { X: 0, O: 0, draws: 0 },
+        opponentMode: "pvp", // "pvp" | "cpu"
+        variant: "classic",  // "classic" | "three-piece"
+        // In 3-Piece mode, each player holds at most 3 marks on the board (FIFO)
+        moveQueues: { X: [], O: [] },
+        // Snapshot history stack for Undo
+        history: [],
+        cpuTimerId: null
+      };
+
+      /* ----------------------------------------------------------------------
+         DOM References
+         ---------------------------------------------------------------------- */
+      const boardEl = document.getElementById("board");
+      const statusBarEl = document.getElementById("status-bar");
+      const statusMainEl = document.getElementById("status-main");
+      const statusSubEl = document.getElementById("status-sub");
+      const scoreXEl = document.getElementById("score-x");
+      const scoreOEl = document.getElementById("score-o");
+      const scoreDrawsEl = document.getElementById("score-draws");
+      const labelXEl = document.getElementById("label-x");
+      const labelOEl = document.getElementById("label-o");
+      const cardXEl = document.getElementById("card-x");
+      const cardDrawsEl = document.getElementById("card-draws");
+      const cardOEl = document.getElementById("card-o");
+      const btnUndo = document.getElementById("btn-undo");
+      const btnNewRound = document.getElementById("btn-new-round");
+      const btnResetScore = document.getElementById("btn-reset-score");
+      const opponentBtns = document.querySelectorAll("[data-opponent]");
+      const variantBtns = document.querySelectorAll("[data-variant]");
+
+      const cellButtons = [];
+
+      /* ----------------------------------------------------------------------
+         Initialization
+         ---------------------------------------------------------------------- */
+      function init() {
+        createBoardCells();
+        bindEvents();
+        render();
+      }
+
+      /**
+       * Creates the 9 cell buttons once and stores references for fast updates.
+       */
+      function createBoardCells() {
+        boardEl.innerHTML = "";
+        for (let i = 0; i < 9; i++) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cell empty";
+          btn.dataset.index = String(i);
+          btn.addEventListener("click", function () {
+            handleCellClick(i);
+          });
+          boardEl.appendChild(btn);
+          cellButtons.push(btn);
+        }
+      }
+
+      /**
+       * Attaches event listeners to controls and keyboard shortcuts.
+       */
+      function bindEvents() {
+        btnNewRound.addEventListener("click", startNewRound);
+        btnResetScore.addEventListener("click", resetAllScores);
+        btnUndo.addEventListener("click", undoMove);
+
+        opponentBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const nextMode = btn.dataset.opponent;
+            if (nextMode === state.opponentMode) return;
+            state.opponentMode = nextMode;
+            updateSegmentButtons(opponentBtns, "opponent", nextMode);
+            startNewRound();
+          });
+        });
+
+        variantBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const nextVariant = btn.dataset.variant;
+            if (nextVariant === state.variant) return;
+            state.variant = nextVariant;
+            updateSegmentButtons(variantBtns, "variant", nextVariant);
+            startNewRound();
+          });
+        });
+
+        document.addEventListener("keydown", handleKeyDown);
+      }
+
+      function updateSegmentButtons(buttons, dataKey, activeValue) {
+        buttons.forEach(function (btn) {
+          btn.classList.toggle("active", btn.dataset[dataKey] === activeValue);
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         Core Gameplay Logic
+         ---------------------------------------------------------------------- */
+      function handleCellClick(index) {
+        if (state.roundOver) return;
+        if (state.board[index] !== null) return;
+        // Ignore clicks while CPU is scheduled to move
+        if (isCpuTurn()) return;
+
+        makeMove(index);
+
+        if (!state.roundOver && isCpuTurn()) {
+          scheduleCpuMove();
+        }
+      }
+
+      function isCpuTurn() {
+        return state.opponentMode === "cpu" && state.currentPlayer === "O";
+      }
+
+      /**
+       * Places the current player's mark on the given cell index, handling
+       * 3-Piece FIFO removal, win/draw detection, and turn switching.
+       */
+      function makeMove(index) {
+        // Save snapshot for Undo before mutating board
+        state.history.push({
+          board: state.board.slice(),
+          currentPlayer: state.currentPlayer,
+          moveQueues: {
+            X: state.moveQueues.X.slice(),
+            O: state.moveQueues.O.slice()
+          }
+        });
+
+        const player = state.currentPlayer;
+
+        // In 3-Piece mode, remove the player's oldest mark before placing the 4th
+        if (state.variant === "three-piece") {
+          const queue = state.moveQueues[player];
+          if (queue.length >= 3) {
+            const oldestIndex = queue.shift();
+            state.board[oldestIndex] = null;
+          }
+          queue.push(index);
+        }
+
+        state.board[index] = player;
+
+        const winLine = findWinningLine(state.board, player);
+        if (winLine) {
+          state.roundOver = true;
+          state.winner = player;
+          state.winningLine = winLine;
+          state.scores[player] += 1;
+          render();
+          return;
+        }
+
+        // Draw occurs only in Classic mode when all 9 cells are filled
+        if (
+          state.variant === "classic" &&
+          state.board.every(function (cell) {
+            return cell !== null;
+          })
+        ) {
+          state.roundOver = true;
+          state.isDraw = true;
+          state.scores.draws += 1;
+          render();
+          return;
+        }
+
+        state.currentPlayer = player === "X" ? "O" : "X";
+        render();
+      }
+
+      /**
+       * Returns the winning 3-index array for `player`, or null if none.
+       */
+      function findWinningLine(board, player) {
+        for (let i = 0; i < WIN_LINES.length; i++) {
+          const line = WIN_LINES[i];
+          if (
+            board[line[0]] === player &&
+            board[line[1]] === player &&
+            board[line[2]] === player
+          ) {
+            return line;
+          }
+        }
+        return null;
+      }
+
+      /**
+       * Reverts the last turn (or both CPU and human moves in vs CPU mode).
+       */
+      function undoMove() {
+        if (state.roundOver || state.history.length === 0 || state.cpuTimerId !== null) {
+          return;
+        }
+
+        // In CPU mode, step back past both O and X so it stays the human's turn
+        const steps =
+          state.opponentMode === "cpu" && state.currentPlayer === "X" && state.history.length >= 2
+            ? 2
+            : 1;
+
+        let snapshot = null;
+        for (let i = 0; i < steps; i++) {
+          snapshot = state.history.pop();
+        }
+
+        if (snapshot) {
+          state.board = snapshot.board;
+          state.currentPlayer = snapshot.currentPlayer;
+          state.moveQueues = snapshot.moveQueues;
+          render();
+        }
+      }
+
+      /**
+       * Resets the board for a new round while keeping the accumulated scores.
+       */
+      function startNewRound() {
+        clearCpuTimer();
+        state.board = Array(9).fill(null);
+        state.currentPlayer = "X";
+        state.roundOver = false;
+        state.winner = null;
+        state.winningLine = [];
+        state.isDraw = false;
+        state.moveQueues = { X: [], O: [] };
+        state.history = [];
+        render();
+      }
+
+      /**
+       * Resets both the board and all scores.
+       */
+      function resetAllScores() {
+        state.scores = { X: 0, O: 0, draws: 0 };
+        startNewRound();
+      }
+
+      /* ----------------------------------------------------------------------
+         Keyboard Shortcuts (1-9 for cells, U for undo, R for new round)
+         ---------------------------------------------------------------------- */
+      function handleKeyDown(event) {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+        const key = event.key.toLowerCase();
+        if (key >= "1" && key <= "9") {
+          handleCellClick(Number(key) - 1);
+        } else if (key === "u") {
+          undoMove();
+        } else if (key === "r") {
+          startNewRound();
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         CPU AI (Minimax with randomized optimal tie-breaking)
+         ---------------------------------------------------------------------- */
+      function clearCpuTimer() {
+        if (state.cpuTimerId !== null) {
+          clearTimeout(state.cpuTimerId);
+          state.cpuTimerId = null;
+        }
+      }
+
+      function scheduleCpuMove() {
+        clearCpuTimer();
+        render(); // Reflects disabled Undo while CPU is about to act
+        state.cpuTimerId = setTimeout(function () {
+          state.cpuTimerId = null;
+          if (state.roundOver || !isCpuTurn()) return;
+
+          const move =
+            state.variant === "classic"
+              ? getBestClassicMove(state.board)
+              : getBestThreePieceMove(state.board, state.moveQueues);
+
+          if (move !== -1) {
+            makeMove(move);
+          }
+        }, 180);
+      }
+
+      /**
+       * Optimal move finder for Classic Tic Tac Toe using Minimax.
+       */
+      function getBestClassicMove(board) {
+        let bestScore = -Infinity;
+        let bestMoves = [];
+
+        for (let i = 0; i < 9; i++) {
+          if (board[i] !== null) continue;
+          board[i] = "O";
+          const score = minimaxClassic(board, 0, false, -Infinity, Infinity);
+          board[i] = null;
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestMoves = [i];
+          } else if (score === bestScore) {
+            bestMoves.push(i);
+          }
+        }
+
+        if (bestMoves.length === 0) return -1;
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      }
+
+      function minimaxClassic(board, depth, isMaximizing, alpha, beta) {
+        if (findWinningLine(board, "O")) return 10 - depth;
+        if (findWinningLine(board, "X")) return depth - 10;
+
+        let hasEmpty = false;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] === null) {
+            hasEmpty = true;
+            break;
+          }
+        }
+        if (!hasEmpty) return 0;
+
+        if (isMaximizing) {
+          let best = -Infinity;
+          for (let i = 0; i < 9; i++) {
+            if (board[i] !== null) continue;
+            board[i] = "O";
+            best = Math.max(best, minimaxClassic(board, depth + 1, false, alpha, beta));
+            board[i] = null;
+            alpha = Math.max(alpha, best);
+            if (beta <= alpha) break;
+          }
+          return best;
+        } else {
+          let best = Infinity;
+          for (let i = 0; i < 9; i++) {
+            if (board[i] !== null) continue;
+            board[i] = "X";
+            best = Math.min(best, minimaxClassic(board, depth + 1, true, alpha, beta));
+            board[i] = null;
+            beta = Math.min(beta, best);
+            if (beta <= alpha) break;
+          }
+          return best;
+        }
+      }
+
+      /**
+       * Depth-limited Minimax with alpha-beta pruning for 3-Piece mode.
+       */
+      function getBestThreePieceMove(board, queues) {
+        let bestScore = -Infinity;
+        let bestMoves = [];
+
+        for (let i = 0; i < 9; i++) {
+          if (board[i] !== null) continue;
+
+          const nextState = simulateThreePieceMove(board, queues, "O", i);
+          const score = minimaxThreePiece(
+            nextState.board,
+            nextState.queues,
+            0,
+            false,
+            -Infinity,
+            Infinity
+          );
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestMoves = [i];
+          } else if (score === bestScore) {
+            bestMoves.push(i);
+          }
+        }
+
+        if (bestMoves.length === 0) return -1;
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      }
+
+      function simulateThreePieceMove(board, queues, player, index) {
+        const nextBoard = board.slice();
+        const nextQueues = {
+          X: queues.X.slice(),
+          O: queues.O.slice()
+        };
+
+        if (nextQueues[player].length >= 3) {
+          const removed = nextQueues[player].shift();
+          nextBoard[removed] = null;
+        }
+        nextQueues[player].push(index);
+        nextBoard[index] = player;
+
+        return { board: nextBoard, queues: nextQueues };
+      }
+
+      function minimaxThreePiece(board, queues, depth, isMaximizing, alpha, beta) {
+        if (findWinningLine(board, "O")) return 20 - depth;
+        if (findWinningLine(board, "X")) return depth - 20;
+        if (depth >= 5) return evaluateThreePieceHeuristic(board);
+
+        if (isMaximizing) {
+          let best = -Infinity;
+          for (let i = 0; i < 9; i++) {
+            if (board[i] !== null) continue;
+            const nextState = simulateThreePieceMove(board, queues, "O", i);
+            best = Math.max(
+              best,
+              minimaxThreePiece(nextState.board, nextState.queues, depth + 1, false, alpha, beta)
+            );
+            alpha = Math.max(alpha, best);
+            if (beta <= alpha) break;
+          }
+          return best;
+        } else {
+          let best = Infinity;
+          for (let i = 0; i < 9; i++) {
+            if (board[i] !== null) continue;
+            const nextState = simulateThreePieceMove(board, queues, "X", i);
+            best = Math.min(
+              best,
+              minimaxThreePiece(nextState.board, nextState.queues, depth + 1, true, alpha, beta)
+            );
+            beta = Math.min(beta, best);
+            if (beta <= alpha) break;
+          }
+          return best;
+        }
+      }
+
+      function evaluateThreePieceHeuristic(board) {
+        let score = 0;
+        for (let i = 0; i < WIN_LINES.length; i++) {
+          const line = WIN_LINES[i];
+          let oCount = 0;
+          let xCount = 0;
+          for (let j = 0; j < 3; j++) {
+            if (board[line[j]] === "O") oCount++;
+            else if (board[line[j]] === "X") xCount++;
+          }
+          if (xCount === 0 && oCount === 2) score += 3;
+          else if (oCount === 0 && xCount === 2) score -= 3;
+        }
+        if (board[4] === "O") score += 1;
+        else if (board[4] === "X") score -= 1;
+        return score;
+      }
+
+      /* ----------------------------------------------------------------------
+         UI Rendering
+         ---------------------------------------------------------------------- */
+      function render() {
+        renderBoard();
+        renderScoreboard();
+        renderStatus();
+        renderActionButtons();
+      }
+
+      function getExpiringCellIndex() {
+        if (state.variant !== "three-piece" || state.roundOver) return -1;
+        const queue = state.moveQueues[state.currentPlayer];
+        return queue.length >= 3 ? queue[0] : -1;
+      }
+
+      function renderBoard() {
+        const expiringIndex = getExpiringCellIndex();
+        const cpuThinking = state.cpuTimerId !== null;
+
+        // Turn class drives subtle player-colored cell hover tint
+        boardEl.className = "board";
+        if (!state.roundOver && !cpuThinking) {
+          boardEl.classList.add(state.currentPlayer === "X" ? "turn-x" : "turn-o");
+        }
+
+        for (let i = 0; i < 9; i++) {
+          const cell = cellButtons[i];
+          const value = state.board[i];
+          const row = Math.floor(i / 3) + 1;
+          const col = (i % 3) + 1;
+          const isWinCell = state.winningLine.indexOf(i) !== -1;
+
+          // Reset classes cleanly
+          cell.className = "cell";
+          if (value === null) {
+            cell.classList.add("empty");
+            cell.innerHTML = "";
+          } else {
+            cell.innerHTML = value === "X" ? SVG_X : SVG_O;
+          }
+
+          if (isWinCell) {
+            cell.classList.add(state.winner === "X" ? "win-x" : "win-o");
+          } else if (state.isDraw) {
+            cell.classList.add("draw-cell");
+          }
+
+          if (i === expiringIndex) {
+            cell.classList.add("expiring");
+            cell.classList.add(state.currentPlayer === "X" ? "expiring-x" : "expiring-o");
+          }
+
+          // Clicking a filled cell or finished board does nothing
+          cell.disabled = value !== null || state.roundOver || cpuThinking;
+
+          // Descriptive label for screen readers
+          let stateDesc = value ? value : "empty";
+          if (i === expiringIndex) stateDesc += ", will move next";
+          if (isWinCell) stateDesc += ", winning cell";
+          cell.setAttribute("aria-label", "Row " + row + ", Column " + col + ", " + stateDesc);
+        }
+      }
+
+      function renderScoreboard() {
+        const isCpu = state.opponentMode === "cpu";
+        labelXEl.textContent = isCpu ? "You (X)" : "Player X";
+        labelOEl.textContent = isCpu ? "CPU (O)" : "Player O";
+
+        scoreXEl.textContent = String(state.scores.X);
+        scoreOEl.textContent = String(state.scores.O);
+        scoreDrawsEl.textContent = String(state.scores.draws);
+
+        cardXEl.classList.toggle(
+          "active-x",
+          (!state.roundOver && state.currentPlayer === "X") || state.winner === "X"
+        );
+        cardOEl.classList.toggle(
+          "active-o",
+          (!state.roundOver && state.currentPlayer === "O") || state.winner === "O"
+        );
+        cardDrawsEl.classList.toggle("active-draw", state.isDraw);
+      }
+
+      function renderStatus() {
+        const isCpu = state.opponentMode === "cpu";
+        const nameX = isCpu ? "You (X)" : "Player X";
+        const nameO = isCpu ? "CPU (O)" : "Player O";
+        const expiringIndex = getExpiringCellIndex();
+
+        statusBarEl.className = "status-bar";
+        statusMainEl.className = "status-main";
+
+        if (state.winner) {
+          const winnerName = state.winner === "X" ? nameX : nameO;
+          statusMainEl.textContent =
+            state.winner === "X" && isCpu ? "You win!" : winnerName + " wins!";
+          statusMainEl.classList.add(state.winner === "X" ? "status-x" : "status-o");
+          statusBarEl.classList.add(state.winner === "X" ? "bar-x-win" : "bar-o-win");
+          statusSubEl.textContent = "Click New Round to play again.";
+          return;
+        }
+
+        if (state.isDraw) {
+          statusMainEl.textContent = "It's a draw!";
+          statusBarEl.classList.add("bar-draw");
+          statusSubEl.textContent = "All cells filled with no winner.";
+          return;
+        }
+
+        const currentName = state.currentPlayer === "X" ? nameX : nameO;
+        statusMainEl.textContent =
+          state.currentPlayer === "X" && isCpu ? "Your turn (X)" : currentName + "'s turn";
+        statusMainEl.classList.add(state.currentPlayer === "X" ? "status-x" : "status-o");
+        statusBarEl.classList.add(state.currentPlayer === "X" ? "bar-x" : "bar-o");
+
+        if (state.variant === "three-piece") {
+          statusSubEl.textContent =
+            expiringIndex !== -1
+              ? "3-Piece: dashed " + state.currentPlayer + " moves on next placement."
+              : "3-Piece: max 3 marks per player (no draws).";
+        } else {
+          statusSubEl.textContent = isCpu ? "Classic rules vs CPU" : "Classic 2-player rules";
+        }
+      }
+
+      function renderActionButtons() {
+        btnUndo.disabled =
+          state.roundOver || state.history.length === 0 || state.cpuTimerId !== null;
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
